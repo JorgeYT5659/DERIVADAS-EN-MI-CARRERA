@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Derivadas · Ingeniería de Sistemas — Jorge Stiven</title>
+
+<!-- Plotly para gráficas -->
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<!-- Math.js para parseo y derivación simbólica -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.min.js"></script>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Nunito:wght@300;600&display=swap');
+
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html,body{ height:100%; background:#02030a; color:#bff; font-family:'Nunito',sans-serif; }
+
+  /* INTRO fullscreen */
+  #intro{
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(180deg,#000814 0%, rgba(0,0,0,0.7) 60%);
+    z-index:9999; flex-direction:column; gap:18px;
+  }
+  #intro .terminal{
+    width:86%; max-width:920px; background:#001119; border-radius:12px;
+    padding:22px; border:1px solid rgba(0,255,255,0.06); box-shadow:0 0 60px rgba(0,255,255,0.04);
+    font-family:monospace; color:#9ff; min-height:140px;
+  }
+  #startBtn{
+    margin-top:6px; padding:12px 20px; background:#00f0ff; color:#001; border:none; font-weight:700;
+    border-radius:10px; cursor:pointer; box-shadow:0 8px 30px rgba(0,240,255,0.08);
+  }
+
+  /* LAYOUT */
+  #app{ display:grid; grid-template-columns:360px 1fr; gap:18px; padding:18px; height:100vh; align-items:start; }
+  .panel{
+    background: linear-gradient(180deg, rgba(0,0,0,0.45), rgba(2,6,23,0.6));
+    border-radius:14px; padding:16px; border:1px solid rgba(0,255,255,0.06);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+    color:#dff;
+    height:calc(100vh - 36px);
+    overflow:auto;
+  }
+
+  h1{ font-family:'Orbitron',sans-serif; color:#7ff; font-size:20px; margin-bottom:6px; text-shadow:0 0 14px rgba(0,255,255,0.06); }
+  small{ color:#9ff; opacity:0.8; }
+
+  label{ display:block; margin-top:12px; font-weight:700; color:#bff; }
+  input[type="text"]{
+    width:100%; padding:10px; margin-top:8px; border-radius:10px; background:#00131a; color:#bff;
+    border:1px solid rgba(0,255,255,0.08); outline:none;
+  }
+
+  .row{ display:flex; gap:8px; margin-top:12px; }
+  .btn{ flex:1; padding:10px; background:linear-gradient(90deg,#002233,#00364a); color:#00f6ff; border-radius:10px; border:1px solid rgba(0,255,255,0.06); cursor:pointer; font-weight:700; }
+  .btn.secondary{ background:linear-gradient(90deg,#2a0034,#4a003f); color:#ff7aff; }
+  .btn:active{ transform:translateY(1px); }
+
+  .hint{ margin-top:10px; background:rgba(0,255,255,0.02); padding:8px; border-radius:8px; font-size:13px; color:#bff; }
+
+  /* MAIN VIEW */
+  #mainView{ display:flex; flex-direction:column; gap:12px; height:calc(100vh - 36px); }
+  #top{ padding:12px; border-radius:10px; background:linear-gradient(90deg, rgba(0,0,0,0.25), rgba(0,0,0,0.12)); display:flex; justify-content:space-between; align-items:center; border:1px solid rgba(0,255,255,0.03); }
+  #top .meta{ text-align:left; }
+  .chip{ background:rgba(255,255,255,0.02); padding:8px 12px; border-radius:999px; color:#bff; border:1px solid rgba(0,255,255,0.03); }
+
+  #screen {
+    background: radial-gradient(circle at 20% 10%, rgba(0,255,255,0.03), transparent 10%), linear-gradient(180deg,#001018,#00121a);
+    border-radius:12px; padding:12px; height:calc(100% - 120px); border:1px solid rgba(0,255,255,0.03);
+    display:flex; flex-direction:column;
+  }
+
+  /* PC mockup */
+  .pc {
+    width:100%; max-width:720px; margin: 12px auto 0 auto; display:flex; gap:12px; align-items:flex-start; justify-content:center;
+  }
+  .monitor{
+    width:520px; background:#00131a; border-radius:10px; padding:12px; border:2px solid rgba(0,255,255,0.06);
+    box-shadow:0 10px 45px rgba(0,0,0,0.6), 0 0 30px rgba(0,255,255,0.02) inset;
+  }
+  .monitor .screen{
+    background:linear-gradient(180deg,#001a20,#001018); height:320px; border-radius:8px; padding:8px; color:#bff; overflow:hidden;
+  }
+  .tower{
+    width:140px; background:#000814; border-radius:10px; padding:10px; border:1px solid rgba(0,255,255,0.03);
+    display:flex; flex-direction:column; gap:8px; align-items:center; justify-content:center;
+  }
+  .led{ width:14px; height:14px; border-radius:50%; background:#022; box-shadow:0 0 10px rgba(255,255,255,0.02); }
+
+  /* brain */
+  #brain{ width:120px; height:120px; margin:0 auto; position:relative; filter:drop-shadow(0 0 25px rgba(0,255,255,0.08)); }
+  .node{ position:absolute; width:16px; height:16px; border-radius:50%; background:#ff00ff; box-shadow:0 0 18px #ff00ff; opacity:0.8; transform-origin:center; animation:nodePulse 1.2s infinite ease-in-out; }
+  .node.n1{ top:8px; left:52px; } .node.n2{ top:28px; left:18px; } .node.n3{ top:28px; left:92px; } .node.n4{ top:68px; left:38px; } .node.n5{ top:78px; left:78px; }
+  @keyframes nodePulse{ 0%{ transform:scale(1); opacity:0.6 } 50%{ transform:scale(1.6); opacity:1 } 100%{ transform:scale(1); opacity:0.6 } }
+
+  /* deriv text & steps */
+  .boxSmall{ margin-top:10px; padding:10px; background:rgba(255,255,255,0.02); border-radius:8px; min-height:48px; border:1px solid rgba(0,255,255,0.02); font-family:monospace; color:#cff; }
+
+  /* footer */
+  footer{ position:fixed; bottom:10px; left:50%; transform:translateX(-50%); color:#8ff; font-size:13px; opacity:0.9; }
+
+  /* responsive */
+  @media (max-width:1000px){
+    #app{ grid-template-columns: 1fr; padding:12px; }
+    .monitor{ width:100%; }
+    .tower{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- INTRO -->
+<div id="intro" aria-hidden="false">
+  <div class="terminal">
+    <div style="color:#00f6ff; font-weight:700; margin-bottom:8px; font-family:'Orbitron'">SISTEMA DE DERIVADAS — NEÓN FUTURISTA</div>
+    <div id="console" style="white-space:pre-line; color:#bff; min-height:90px; font-size:14px;">Cargando módulos...
+</div>
+    <div style="text-align:right; margin-top:8px;">
+      <button id="startBtn">INICIAR SISTEMA</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+  <aside class="panel" aria-label="Control">
+    <h1>Derivadas · Ingeniería de Sistemas</h1>
+    <small>Por: Jorge Stiven Nova Herrera — Colegio Adventista de Granada</small>
+
+    <label>Escribe una función f(x)</label>
+    <input id="inputFn" type="text" placeholder="ej: x^2, sin(x), exp(x), log(x)">
+
+    <label>Ejemplos rápidos</label>
+    <div class="row">
+      <button class="btn" onclick="setExample('x^2')">x^2</button>
+      <button class="btn" onclick="setExample('sin(x)')">sin(x)</button>
+      <button class="btn" onclick="setExample('exp(x)')">e^x</button>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="btnPlot">GRAFICAR</button>
+      <button class="btn secondary" id="btnDeriv">DERIVADA</button>
+    </div>
+
+    <div class="hint">Usa <code>^</code> o <code>**</code>. Para ln usa <code>log(x)</code>. Math.js soporta muchas funciones.</div>
+
+    <div style="height:10px"></div>
+
+    <label>Derivada simbólica</label>
+    <div class="boxSmall" id="derivOutput">—</div>
+
+    <label>Paso a paso (cuando aplique)</label>
+    <div class="boxSmall" id="steps">Pulsa "DERIVADA" para ver la derivación simbólica.</div>
+
+    <div style="height:12px;"></div>
+    <div class="hint">PC: Pantalla procesa y grafica. El cerebro IA reacciona cuando calculas.</div>
+  </aside>
+
+  <main id="mainView">
+    <div id="top">
+      <div class="meta">
+        <div style="font-weight:700; font-family:'Orbitron'">Simulador interactivo</div>
+        <small>Visualiza función y derivada en tiempo real</small>
+      </div>
+      <div class="chip">Modo: Neón Futurista</div>
+    </div>
+
+    <div id="screen">
+      <div class="pc">
+        <div class="monitor">
+          <div class="screen" id="monitorScreen">
+            <!-- Plotly graf -->
+            <div id="plot" style="width:100%; height:320px;"></div>
+          </div>
+        </div>
+
+        <div class="tower">
+          <div id="brain">
+            <div class="node n1"></div>
+            <div class="node n2"></div>
+            <div class="node n3"></div>
+            <div class="node n4"></div>
+            <div class="node n5"></div>
+          </div>
+          <div style="margin-top:8px; font-size:12px; color:#9ff">CEREBRO IA</div>
+          <div style="height:16px"></div>
+          <div class="led" id="led1"></div>
+          <div class="led" id="led2" style="background:#002"></div>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:12px;">
+        <div style="flex:1">
+          <label>Estado</label>
+          <div class="boxSmall" id="status">Listo. Escribe f(x) y pulsa GRAFICAR.</div>
+        </div>
+        <div style="width:260px">
+          <label>Control</label>
+          <div class="boxSmall" id="controls">—</div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<footer>© 2025 — Proyecto académico · Ingeniería de Sistemas</footer>
+
+<!-- click sound -->
+<audio id="clickSound">
+  <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=" type="audio/wav">
+</audio>
+
+<script>
+/* ---------------- intro typing ---------------- */
+const consoleEl = document.getElementById('console');
+const messages = [
+  "Cargando módulos: Plotly, MathJS, UI...",
+  "Inicializando entorno Neón Futurista...",
+  "Cargando simulador de derivadas...",
+  "Preparando PC virtual y Cerebro IA...",
+  "Sistema listo. Pulsa INICIAR SISTEMA."
+];
+let mi = 0, cj = 0;
+function typeMsg(){
+  if(mi >= messages.length) return;
+  let txt = messages[mi];
+  if(cj < txt.length){
+    consoleEl.textContent += txt.charAt(cj);
+    cj++;
+    setTimeout(typeMsg, 18);
+  } else {
+    consoleEl.textContent += "\n\n";
+    mi++; cj = 0;
+    setTimeout(typeMsg, 400);
+  }
+}
+typeMsg();
+
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  document.getElementById('intro').style.display='none';
+  document.getElementById('app').style.display='grid';
+  playClick();
+  renderEmptyPlot();
+});
+
+/* ---------------- helpers & sound ---------------- */
+const clickSound = document.getElementById('clickSound');
+function playClick(){ clickSound.currentTime=0; clickSound.play().catch(()=>{}); }
+
+/* ---------------- plot / math logic ---------------- */
+const inputFn = document.getElementById('inputFn');
+const btnPlot = document.getElementById('btnPlot');
+const btnDeriv = document.getElementById('btnDeriv');
+const derivOutput = document.getElementById('derivOutput');
+const stepsBox = document.getElementById('steps');
+const status = document.getElementById('status');
+const controls = document.getElementById('controls');
+const brain = document.getElementById('brain');
+
+function normalize(expr){
+  // allow ^ for power -> convert to **
+  return expr.replace(/\^/g, '**').replace(/exp\(/g,'exp(').replace(/\bln\(/g,'log(');
+}
+
+function safeEval(fn, x){
+  // Evaluate using math.js
+  try{
+    const scope = {x: x};
+    return math.evaluate(fn, scope);
+  }catch(e){
+    return NaN;
+  }
+}
+
+function renderEmptyPlot(){
+  const layout = { margin:{t:30,l:50,r:20,b:50}, paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'#001018',
+    xaxis:{title:'x'}, yaxis:{title:'f(x)'} };
+  Plotly.newPlot('plot', [{x:[-1,1], y:[0,0], mode:'lines', line:{color:'#00ffff'}}], layout, {displayModeBar:false});
+}
+
+/* build array for plotting */
+function sampleFunction(expr){
+  expr = normalize(expr);
+  let xs = [], ys = [];
+  for(let x=-6; x<=6; x+=0.1){
+    let y = safeEval(expr, x);
+    if(!isFinite(y)) y = null;
+    xs.push(x); ys.push(y);
+  }
+  return {x:xs, y:ys};
+}
+
+/* plot function and derivative numeric */
+function plotFunction(expr){
+  playClick();
+  status.textContent = 'Procesando función...';
+  controls.textContent = 'Graficando f(x)';
+  activateBrain(true);
+
+  setTimeout(()=>{
+    const fData = sampleFunction(expr);
+    // numeric derivative via central difference
+    let dx = 1e-3;
+    const derivYs = fData.x.map(x => {
+      let y1 = safeEval(expr, x+dx);
+      let y2 = safeEval(expr, x-dx);
+      if(!isFinite(y1) || !isFinite(y2)) return null;
+      return (y1 - y2)/(2*dx);
+    });
+
+    const traceF = { x: fData.x, y: fData.y, mode:'lines', name:'f(x)', line:{color:'#00f2ff', width:3} };
+    const traceD = { x: fData.x, y: derivYs, mode:'lines', name:"f'(x)", line:{color:'#ff4dd2', width:2, dash:'dash'} };
+    const layout = { margin:{t:30}, paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'#001018', legend:{bgcolor:'rgba(0,0,0,0)'} };
+    Plotly.newPlot('plot', [traceF, traceD], layout, {displayModeBar:false, responsive:true});
+
+    status.textContent = 'Listo: función y derivada (numérica) mostradas';
+    controls.textContent = 'f(x) y f\'(x) mostradas';
+    activateBrain(false);
+  }, 300);
+}
+
+/* symbolic derivative using math.js */
+function symbolicDerivative(expr){
+  try{
+    const node = math.parse(normalize(expr));
+    const d = math.derivative(node, 'x');
+    const simplified = math.simplify(d).toString();
+    return simplified;
+  }catch(e){
+    return null;
+  }
+}
+
+/* show derivation steps (basic heuristics) */
+function stepsFor(expr){
+  // For well-known simple forms try to show steps, otherwise show a note
+  // Note: math.js doesn't provide step-by-step, so we create short hints for common patterns
+  let s = expr.trim();
+  s = s.replace(/\s+/g,'');
+  if(/^[0-9]*x\*\*?[0-9]+$/.test(s) || /^[0-9]*x\^[0-9]+$/.test(s) || /^x\*\*[0-9]+$/.test(s)){
+    // power rule: ax^n -> a*n x^(n-1)
+    let m = s.match(/([0-9]*)x\*?\*?([0-9]+)/) || s.match(/([0-9]*)x\^([0-9]+)/);
+    if(m){
+      let a = m[1]===''?1:parseFloat(m[1]);
+      let n = parseFloat(m[2]);
+      let step1 = `f(x) = ${a}·x^${n}`;
+      let step2 = `f'(x) = ${a*n}·x^${n-1}`;
+      return `${step1}\n→ Aplicando regla de potencia:\n${step2}`;
+    }
+  }
+  if(/^sin\(.+\)$/.test(s) || /^cos\(.+\)$/.test(s) || /^exp\(.+\)$/.test(s) || /^log\(.+\)$/.test(s)){
+    // simple trig/exp/log hint
+    if(/^sin\((.+)\)$/.test(s)) return `f(x)=sin(u)\n f'(x)=cos(u)·u'  (si u=x ⇒ f'(x)=cos(x))`;
+    if(/^cos\((.+)\)$/.test(s)) return `f(x)=cos(u)\n f'(x)=-sin(u)·u'  (si u=x ⇒ f'(x)=-sin(x))`;
+    if(/^exp\((.+)\)$/.test(s)) return `f(x)=e^{u}\n f'(x)=e^{u}·u'  (si u=x ⇒ f'(x)=e^{x})`;
+    if(/^log\((.+)\)$/.test(s)) return `f(x)=ln(u)\n f'(x)=1/u·u'  (si u=x ⇒ f'(x)=1/x)`;
+  }
+  return "La derivación simbólica se mostró arriba. Para pasos detallados aplica la regla correspondiente (potencia, producto, cadena, etc.).";
+}
+
+/* UI actions */
+btnPlot.addEventListener('click', ()=>{
+  const expr = inputFn.value || 'x^2';
+  plotFunction(expr);
+});
+
+btnDeriv.addEventListener('click', ()=>{
+  playClick();
+  const expr = inputFn.value || 'x^2';
+  status.textContent = 'Calculando derivada simbólica...';
+  controls.textContent = 'Derivando...';
+  activateBrain(true);
+
+  setTimeout(()=>{
+    const simp = symbolicDerivative(expr);
+    if(simp){
+      derivOutput.textContent = `f'(x) = ${simp}`;
+      stepsBox.textContent = stepsFor(normalize(expr));
+      status.textContent = 'Derivada simbólica lista';
+    } else {
+      derivOutput.textContent = 'No se pudo derivar simbólicamente';
+      stepsBox.textContent = 'Se mostrará derivada numérica al graficar.';
+      status.textContent = 'Derivación simbólica fallida';
+    }
+    activateBrain(false);
+  }, 300);
+});
+
+/* brain visual reaction */
+function activateBrain(on){
+  if(on){
+    brain.querySelectorAll('.node').forEach((n,i)=> n.style.animationDuration = `${0.6 + i*0.08}s`);
+    document.getElementById('led1').style.background = '#00ffbb';
+    document.getElementById('led2').style.background = '#002';
+  }else{
+    brain.querySelectorAll('.node').forEach((n,i)=> n.style.animationDuration = `1.2s`);
+    document.getElementById('led1').style.background = '#022';
+    document.getElementById('led2').style.background = '#002';
+  }
+}
+
+/* quick examples setter */
+function setExample(t){
+  inputFn.value = t;
+  playClick();
+}
+
+/* start with empty plot */
+renderEmptyPlot();
+
+</script>
+</body>
+</html>
